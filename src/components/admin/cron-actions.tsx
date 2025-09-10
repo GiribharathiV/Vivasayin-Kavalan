@@ -37,14 +37,18 @@ export function CronActions() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'An unknown error occurred.');
+        // This handles actual HTTP errors (like 500, 404, etc.)
+        throw new Error(data.error || `Request failed with status ${response.status}`);
       }
 
+      // This handles successful responses from the API
       toast({
         title: 'Success!',
         description: data.message || defaultSuccessMessage,
       });
+
     } catch (error: any) {
+      // This catches both network errors and the thrown error from above
       console.error(`Failed to run '${job}' cron job:`, error);
       toast({
         variant: 'destructive',
