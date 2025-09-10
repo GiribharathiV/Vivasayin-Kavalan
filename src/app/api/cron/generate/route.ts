@@ -19,7 +19,8 @@ export async function GET() {
     const advisoriesRef = collection(db, 'raw_advisories');
     
     TAMIL_NADU_DISTRICTS.forEach(district => {
-        const newAdvisoryRef = doc(advisoriesRef); // Auto-generate ID
+        // Correct usage: Pass the collection reference directly to doc() to auto-generate an ID
+        const newAdvisoryRef = doc(advisoriesRef); 
         batch.set(newAdvisoryRef, {
             district: district.name,
             state: 'Tamil Nadu',
