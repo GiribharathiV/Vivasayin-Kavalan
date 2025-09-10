@@ -8,6 +8,8 @@ import type { Advisory } from '@/services/advisory-service';
 import { TAMIL_NADU_DISTRICTS } from '@/lib/tn-districts';
 
 export const dynamic = 'force-dynamic';
+// Increase the timeout for this long-running job
+export const maxDuration = 120;
 
 /**
  * This is the cron job for processing raw advisories.
@@ -27,13 +29,12 @@ export async function GET() {
             const districtName = document.data().district;
             const district = TAMIL_NADU_DISTRICTS.find(d => d.name === districtName);
             if (district) {
+                // Pass both the district object and the document ID
                 return generateWeatherAdvisory(district, document.id);
             }
         });
 
-        // Use Promise.allSettled to ensure all promises complete, even if some fail.
-        // This prevents a single failure from crashing the entire cron job.
-        const results = await Promise.allSettled(generationPromises);
+        const results = await Promise.allSettled(generationPromises.filter(p => p !== undefined));
         results.forEach((result, index) => {
             if (result.status === 'rejected') {
                 const docId = generationSnapshot.docs[index].id;
@@ -47,14 +48,6 @@ export async function GET() {
     // Step 2: Process advisories that have generated text
     const processingQuery = query(collection(db, 'raw_advisories'), where('status', '==', 'pending'));
     const processingSnapshot = await getDocs(processingQuery);
-
-    if (processingSnapshot.empty) {
-      console.log('No pending advisories to process.');
-      // If we didn't generate any new ones and there are none to process, we can send a response.
-      if (generationSnapshot.empty) {
-          return NextResponse.json({ message: 'No pending advisories to generate or process.' });
-      }
-    }
 
     if (!processingSnapshot.empty) {
         console.log(`Found ${processingSnapshot.size} advisories to process.`);

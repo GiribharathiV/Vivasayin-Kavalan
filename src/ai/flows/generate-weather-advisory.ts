@@ -92,7 +92,7 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
         console.error(`[${district.name}] An unexpected error occurred in generateWeatherAdvisoryFlow for doc ${docId}:`, error);
         // Attempt to mark as processed so it doesn't get retried indefinitely
         try {
-            await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR' });
+            await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: Flow failed' });
         } catch (updateError) {
             console.error(`[${district.name}] FAILED TO UPDATE ADVISORY STATUS TO PROCESSED AFTER ERROR:`, updateError);
         }
