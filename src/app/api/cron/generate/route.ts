@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * This cron job queues up the initial raw advisories for all districts.
- * It creates a 'pending' document for each district, which will be picked up
+ * It creates a 'pending_generation' document for each district, which will be picked up
  * by the processing cron job.
  */
 export async function GET() {
@@ -20,7 +20,7 @@ export async function GET() {
     
     console.log('[CRON /generate] Looping through districts to create batch...');
     TAMIL_NADU_DISTRICTS.forEach(district => {
-        // CORRECTED USAGE: Call doc() on the collection reference to auto-generate an ID.
+        // CORRECTED USAGE: Call doc() with the collection() helper to auto-generate an ID.
         const newAdvisoryRef = doc(advisoriesCollectionRef); 
         
         console.log(`[CRON /generate] Staging set for ${district.name} with new doc ID: ${newAdvisoryRef.id}`);
