@@ -11,24 +11,34 @@ export const dynamic = 'force-dynamic';
  * generates an advisory using AI, and saves it to Firestore.
  */
 export async function GET() {
-  console.log('Cron job started: Generating weather advisories for all districts.');
+  console.log(`Cron job started: Generating weather advisories for ${TAMIL_NADU_DISTRICTS.length} districts.`);
 
   try {
-    // This will kick off the advisory generation for all districts.
-    // We don't await the whole batch, letting them run in parallel on the server.
-    TAMIL_NADU_DISTRICTS.forEach(district => {
-        generateWeatherAdvisory(district).catch(error => {
-            console.error(`Failed to process advisory for ${district.name}:`, error);
-        });
-    });
+    const results = await Promise.allSettled(
+      TAMIL_NADU_DISTRICTS.map(district => generateWeatherAdvisory(district))
+    );
+
+    const failures = results.filter(result => result.status === 'rejected');
+    
+    if (failures.length > 0) {
+      console.error(`${failures.length} districts failed to generate advisories.`);
+      failures.forEach((failure: any, index) => {
+          // Find the district corresponding to the failed promise
+          const district = TAMIL_NADU_DISTRICTS[index];
+          console.error(`[${district.name}] Error:`, failure.reason);
+      });
+    }
+    
+    const successCount = TAMIL_NADU_DISTRICTS.length - failures.length;
 
     return NextResponse.json({
-      message: `Advisory generation started for ${TAMIL_NADU_DISTRICTS.length} districts.`,
+      message: `Advisory generation process completed. Success: ${successCount}, Failures: ${failures.length}.`,
     });
+    
   } catch (error) {
-    console.error('An unexpected error occurred in the cron job:', error);
+    console.error('An unexpected error occurred in the main cron job handler:', error);
     return NextResponse.json(
-      { error: 'Failed to start advisory generation process.' },
+      { error: 'A critical error occurred in the advisory generation process.' },
       { status: 500 }
     );
   }
