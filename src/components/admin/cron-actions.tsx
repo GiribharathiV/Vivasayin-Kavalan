@@ -15,20 +15,20 @@ export function CronActions() {
   const handleRunCron = async (job: CronJob) => {
     setLoading(job);
     let endpoint = '';
-    let successMessage = '';
+    let defaultSuccessMessage = '';
 
     switch (job) {
       case 'generate':
         endpoint = '/api/cron';
-        successMessage = 'Started generating raw weather advisories for all districts.';
+        defaultSuccessMessage = 'Started generating raw weather advisories for all districts.';
         break;
       case 'process':
         endpoint = '/api/cron/process';
-        successMessage = 'Started processing pending raw advisories.';
+        defaultSuccessMessage = 'Started processing pending raw advisories.';
         break;
       case 'send':
         endpoint = '/api/cron/send-sms';
-        successMessage = 'Started sending SMS alerts for all ready advisories.';
+        defaultSuccessMessage = 'Started sending SMS alerts for all ready advisories.';
         break;
     }
 
@@ -42,7 +42,7 @@ export function CronActions() {
 
       toast({
         title: 'Success!',
-        description: data.message || successMessage,
+        description: data.message || defaultSuccessMessage,
       });
     } catch (error: any) {
       console.error(`Failed to run '${job}' cron job:`, error);
@@ -84,7 +84,7 @@ export function CronActions() {
           <PlayCircle />
         )}
         2. Process Advisories
-      </Button>
+      </Awaited<Button>
 
       <Button
         onClick={() => handleRunCron('send')}
