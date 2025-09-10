@@ -25,30 +25,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, loading, error] = useAuthState(auth);
   const [farmerData, setFarmerData] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [clientLoaded, setClientLoaded] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    setClientLoaded(true);
-  }, []);
-
-  useEffect(() => {
     const checkUser = async () => {
-      setAuthLoading(true);
       if (loading) {
-        return; // Wait until firebase auth state is loaded
-      }
-      if (error) {
-        console.error('Auth error:', error);
-        setAuthLoading(false);
-        // Potentially redirect to an error page or show a message
+        // Still waiting for Firebase auth state
         return;
       }
 
-      const isPublicRoute = pathname === '/login' || pathname === '/register';
-      const isAuthRoute = pathname === '/login' || pathname === '/register';
+      setAuthLoading(true);
 
+      if (error) {
+        console.error('Auth error:', error);
+        // Potentially handle auth errors, e.g., redirect to an error page
+        setAuthLoading(false);
+        return;
+      }
+
+      const isAuthRoute = pathname === '/login' || pathname === '/register';
 
       if (user) {
         const farmerDocRef = doc(db, 'farmers', user.uid);
@@ -60,14 +56,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             router.push('/');
           }
         } else {
-          // If user is logged in but has no farmer profile, redirect to registration
+          // User is authenticated but not registered
           if (pathname !== '/register') {
             router.push('/register');
           }
         }
       } else {
-        // If user is not logged in, redirect to login unless it's a public route
-        if (!isPublicRoute) {
+        // No user is authenticated
+        if (!isAuthRoute) {
           router.push('/login');
         }
       }
@@ -76,25 +72,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     checkUser();
   }, [user, loading, error, router, pathname]);
+  
+  const isProtectedRoute = !['/login', '/register'].includes(pathname);
 
-  if (!clientLoaded || authLoading || loading) {
-    return (
+  // While loading auth state on protected routes, show a spinner to prevent content flashing.
+  // This avoids rendering children until we know if a redirect is needed.
+  if ((loading || authLoading) && isProtectedRoute) {
+     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
 
-  // Render children only when auth state is resolved and not on a protected route without a user
-  const isProtectedRoute = !['/login', '/register'].includes(pathname);
-  if (!user && isProtectedRoute) {
-    // This will be handled by the redirect logic in useEffect, but this prevents flashing of content.
-    return (
-        <div className="flex items-center justify-center h-screen bg-background">
-            <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        </div>
-    );
-  }
 
   return (
     <AuthContext.Provider value={{ user, loading: authLoading, farmerData }}>
