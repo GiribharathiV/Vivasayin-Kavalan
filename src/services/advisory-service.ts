@@ -40,10 +40,14 @@ export async function saveAdvisory(advisory: Advisory): Promise<void> {
 export async function updateAdvisory(docId: string, advisoryData: Partial<Advisory>): Promise<void> {
   try {
     const advisoryDocRef = doc(db, 'raw_advisories', docId);
-    await updateDoc(advisoryDocRef, {
-        ...advisoryData,
-        fetched_at: Timestamp.fromDate(advisoryData.fetched_at || new Date())
-    });
+
+    // Ensure fetched_at is a Firestore Timestamp
+    const dataToUpdate: any = { ...advisoryData };
+    if (advisoryData.fetched_at) {
+        dataToUpdate.fetched_at = Timestamp.fromDate(advisoryData.fetched_at);
+    }
+
+    await updateDoc(advisoryDocRef, dataToUpdate);
     console.log(`Advisory ${docId} updated successfully.`);
   } catch (error) {
     console.error(`Error updating advisory ${docId} in Firestore:`, error);
