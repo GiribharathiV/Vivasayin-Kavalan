@@ -9,7 +9,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { useState, useEffect } from 'react';
-import { Leaf, User, MapPin, Sprout, Loader2 } from 'lucide-react';
+import { Leaf, User, MapPin, Sprout, Loader2, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -37,8 +37,10 @@ const allCrops = ["Paddy", "Sugarcane", "Cotton", "Turmeric", "Maize", "Banana",
 
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
+  phone: z.string().regex(/^\+91[6-9]\d{9}$/, 'Please enter a valid Indian mobile number (e.g., +919876543210).'),
   district: z.string().min(1, 'Please select a district.'),
   crops: z.array(z.string()).min(1, 'Please select at least one crop.'),
+  preferred_language: z.string().min(1, 'Please select a language.'),
 });
 
 export default function RegisterPage() {
@@ -51,8 +53,10 @@ export default function RegisterPage() {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       name: '',
+      phone: '+91',
       district: '',
       crops: [],
+      preferred_language: 'en',
     },
   });
 
@@ -120,6 +124,21 @@ export default function RegisterPage() {
                 )}
               />
 
+               <FormField
+                control={form.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className='flex items-center gap-2'><Phone/> Mobile Number</FormLabel>
+                    <FormControl>
+                      <Input placeholder="+919876543210" {...field} />
+                    </FormControl>
+                    <FormDescription>Your mobile number for receiving SMS alerts.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <FormField
                 control={form.control}
                 name="district"
@@ -136,6 +155,31 @@ export default function RegisterPage() {
                           {districts.map((d) => (
                             <SelectItem key={d} value={d}>{d}</SelectItem>
                           ))}
+                        </SelectContent>
+                      </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+               <FormField
+                control={form.control}
+                name="preferred_language"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className='flex items-center gap-2'><Languages/> Preferred Language</FormLabel>
+                     <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select your language for alerts" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="en">English</SelectItem>
+                          <SelectItem value="ta">Tamil (தமிழ்)</SelectItem>
+                          <SelectItem value="te">Telugu (తెలుగు)</SelectItem>
+                          <SelectItem value="kn">Kannada (ಕನ್ನಡ)</SelectItem>
+                          <SelectItem value="hi">Hindi (हिन्दी)</SelectItem>
                         </SelectContent>
                       </Select>
                     <FormMessage />
