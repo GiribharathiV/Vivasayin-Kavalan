@@ -22,10 +22,11 @@ export async function GET() {
     
     if (failures.length > 0) {
       console.error(`${failures.length} districts failed to generate advisories.`);
-      failures.forEach((failure: any, index) => {
-          // Find the district corresponding to the failed promise
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
           const district = TAMIL_NADU_DISTRICTS[index];
-          console.error(`[${district.name}] Error:`, failure.reason);
+          console.error(`[${district.name}] Error:`, result.reason);
+        }
       });
     }
     

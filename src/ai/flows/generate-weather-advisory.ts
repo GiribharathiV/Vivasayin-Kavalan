@@ -10,13 +10,18 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { fetchWeatherData } from '@/services/weather-service';
-import { saveAdvisory } from '@/services/advisory-service';
+import { updateAdvisory } from '@/services/advisory-service';
 import type { District } from '@/lib/tn-districts';
 
-// No input schema needed as we pass the district object directly.
-export async function generateWeatherAdvisory(district: District): Promise<void> {
-  await generateWeatherAdvisoryFlow(district);
+
+export async function generateWeatherAdvisory(district: District, docId: string): Promise<void> {
+  await generateWeatherAdvisoryFlow({ district, docId });
 }
+
+const FlowInputSchema = z.object({
+    district: z.custom<District>(),
+    docId: z.string(),
+});
 
 const WeatherAdvisoryPromptInputSchema = z.object({
   districtName: z.string(),
@@ -46,15 +51,16 @@ const advisoryPrompt = ai.definePrompt({
 const generateWeatherAdvisoryFlow = ai.defineFlow(
   {
     name: 'generateWeatherAdvisoryFlow',
-    inputSchema: z.custom<District>(),
+    inputSchema: FlowInputSchema,
   },
-  async (district) => {
-    console.log(`[${district.name}] Starting generateWeatherAdvisoryFlow.`);
+  async ({ district, docId }) => {
+    console.log(`[${district.name}] Starting generateWeatherAdvisoryFlow for doc ${docId}.`);
     try {
       console.log(`[${district.name}] Fetching weather data...`);
       const weatherData = await fetchWeatherData(district.lat, district.lon);
       if (!weatherData) {
         console.error(`[${district.name}] Could not fetch weather data. Aborting.`);
+        await updateAdvisory(docId, { status: 'processed' }); // Mark as processed to avoid retries
         return;
       }
       console.log(`[${district.name}] Successfully fetched weather data.`);
@@ -67,26 +73,23 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
 
       if (!output?.advisory) {
         console.error(`[${district.name}] AI failed to generate advisory text. Aborting.`);
+        await updateAdvisory(docId, { status: 'processed' }); // Mark as processed
         return;
       }
       console.log(`[${district.name}] Generated advisory text: "${output.advisory}"`);
 
-      const advisoryToSave = {
-        district: district.name,
-        state: 'Tamil Nadu',
-        source: 'OpenWeatherMap',
+      const advisoryToUpdate = {
         raw_text: output.advisory,
         fetched_at: new Date(),
         status: 'pending' as const,
       };
 
-      console.log(`[${district.name}] Preparing to save advisory...`);
-      await saveAdvisory(advisoryToSave);
-      console.log(`[${district.name}] Successfully saved advisory.`);
+      console.log(`[${district.name}] Preparing to update advisory ${docId}...`);
+      await updateAdvisory(docId, advisoryToUpdate);
+      console.log(`[${district.name}] Successfully updated advisory ${docId}.`);
       
     } catch (error) {
-        console.error(`[${district.name}] An unexpected error occurred in generateWeatherAdvisoryFlow:`, error);
-        // Re-throwing the error to ensure the calling cron job knows it failed.
+        console.error(`[${district.name}] An unexpected error occurred in generateWeatherAdvisoryFlow for doc ${docId}:`, error);
         throw error;
     }
   }

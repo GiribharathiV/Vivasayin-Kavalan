@@ -3,7 +3,9 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
 import { processAdvisory } from '@/ai/flows/process-advisory-flow';
+import { generateWeatherAdvisory } from '@/ai/flows/generate-weather-advisory';
 import type { Advisory } from '@/services/advisory-service';
+import { TAMIL_NADU_DISTRICTS } from '@/lib/tn-districts';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,15 +17,36 @@ export async function GET() {
   console.log('Cron job started: Processing pending advisories.');
 
   try {
-    const advisoriesRef = collection(db, 'raw_advisories');
-    const q = query(advisoriesRef, where('status', '==', 'pending'));
-    const querySnapshot = await getDocs(q);
+    // Step 1: Generate weather data for advisories needing it
+    const generationQuery = query(collection(db, 'raw_advisories'), where('status', '==', 'pending_generation'));
+    const generationSnapshot = await getDocs(generationQuery);
+    
+    if (!generationSnapshot.empty) {
+        const generationPromises = generationSnapshot.docs.map(async (document) => {
+            const districtName = document.data().district;
+            const district = TAMIL_NADU_DISTRICTS.find(d => d.name === districtName);
+            if (district) {
+                try {
+                    await generateWeatherAdvisory(district, document.id);
+                    // The flow now handles updating the status to 'pending'
+                } catch(error) {
+                    console.error(`Failed to generate advisory for ${district.name} (doc: ${document.id}):`, error);
+                }
+            }
+        });
+        await Promise.all(generationPromises);
+    }
 
-    if (querySnapshot.empty) {
+
+    // Step 2: Process advisories that have generated text
+    const processingQuery = query(collection(db, 'raw_advisories'), where('status', '==', 'pending'));
+    const processingSnapshot = await getDocs(processingQuery);
+
+    if (processingSnapshot.empty) {
       return NextResponse.json({ message: 'No pending advisories to process.' });
     }
 
-    const processingPromises = querySnapshot.docs.map(async (document) => {
+    const processingPromises = processingSnapshot.docs.map(async (document) => {
       const advisory = { id: document.id, ...document.data() } as Advisory & { id: string };
       try {
         await processAdvisory(advisory);
@@ -39,7 +62,7 @@ export async function GET() {
     await Promise.all(processingPromises);
 
     return NextResponse.json({
-      message: `Successfully started processing for ${querySnapshot.size} advisories.`,
+      message: `Successfully processed ${processingSnapshot.size} advisories.`,
     });
 
   } catch (error) {
