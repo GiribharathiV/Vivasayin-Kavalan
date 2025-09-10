@@ -4,26 +4,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Farmers can only be created by an authenticated user, and only for their own UID.
-    // Only the farmer themselves can read or update their own data.
-    match /farmers/{userId} {
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null;
-    }
-
-    // The following collections are used by the backend system.
-    // We will allow any authenticated user to read and write to them for now.
-    // In a production app, you would want to lock this down further,
-    // likely to a specific service account.
-    match /raw_advisories/{docId} {
-      allow read, write: if request.auth != null;
-    }
-
-    match /processed_advisories/{docId} {
-      allow read, write: if request.auth != null;
-    }
-
-    match /sms_logs/{docId} {
+    // Allow read/write access to all collections for any authenticated user.
+    // This is a common starting point for development. For production,
+    // you should implement more granular rules.
+    match /{document=**} {
       allow read, write: if request.auth != null;
     }
   }
