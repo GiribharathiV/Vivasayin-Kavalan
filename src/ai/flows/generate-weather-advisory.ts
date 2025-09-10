@@ -60,7 +60,7 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
       const weatherData = await fetchWeatherData(district.lat, district.lon);
       if (!weatherData) {
         console.error(`[${district.name}] Could not fetch weather data. Aborting.`);
-        await updateAdvisory(docId, { status: 'processed' }); // Mark as processed to avoid retries
+        await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: No weather data' });
         return;
       }
       console.log(`[${district.name}] Successfully fetched weather data.`);
@@ -73,7 +73,7 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
 
       if (!output?.advisory) {
         console.error(`[${district.name}] AI failed to generate advisory text. Aborting.`);
-        await updateAdvisory(docId, { status: 'processed' }); // Mark as processed
+        await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: AI failed to generate' });
         return;
       }
       console.log(`[${district.name}] Generated advisory text: "${output.advisory}"`);
@@ -96,7 +96,7 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
         } catch (updateError) {
             console.error(`[${district.name}] FAILED TO UPDATE ADVISORY STATUS TO PROCESSED AFTER ERROR:`, updateError);
         }
-        throw error;
     }
   }
 );
+
