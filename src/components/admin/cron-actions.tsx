@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PlayCircle, AlertTriangle } from 'lucide-react';
+import { Loader2, PlayCircle } from 'lucide-react';
 
 type CronJob = 'generate' | 'process' | 'send';
 
@@ -34,21 +34,15 @@ export function CronActions() {
 
     try {
       const response = await fetch(endpoint);
+      const data = await response.json();
       
       if (!response.ok) {
-        let errorMsg = `Request failed with status ${response.status}`;
-        try {
-          // Try to parse a specific error message from the API's JSON response
-          const errorData = await response.json();
-          errorMsg = errorData.error || errorMsg;
-        } catch (e) {
-          // If the response isn't JSON or has no body, use the status text.
-          errorMsg = response.statusText || errorMsg;
-        }
-        throw new Error(errorMsg);
+        // This handles actual HTTP errors (like 500, 404, etc.)
+        // It uses the error message from the API if available, otherwise a default.
+        throw new Error(data.error || `Request failed with status ${response.status}`);
       }
       
-      const data = await response.json();
+      // The response is OK, handle the success case
       toast({
         title: 'Success!',
         description: data.message || defaultSuccessMessage,
