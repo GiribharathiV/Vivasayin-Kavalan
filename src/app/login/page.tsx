@@ -28,14 +28,19 @@ export default function LoginPage() {
   const { toast } = useToast();
 
   useEffect(() => {
+    // This effect handles the result of the redirect from Google's sign-in page.
     const handleRedirectResult = async () => {
+      // Set loading to true immediately to prevent user interaction.
       setLoading(true);
       try {
         const result = await getRedirectResult(auth);
+        // If the result is not null, it means the user has just signed in.
+        // The AuthProvider will handle the redirection to the correct page ('/' or '/register').
         if (result) {
           toast({ title: 'Success!', description: 'You have been logged in successfully.' });
-          router.push('/');
         } else {
+          // If the result is null, it means the user is just visiting the login page,
+          // not coming back from a redirect.
            setLoading(false);
         }
       } catch (error) {
@@ -56,7 +61,8 @@ export default function LoginPage() {
   const onSignInWithGoogle = async () => {
     setLoading(true);
     const provider = new GoogleAuthProvider();
-    // We call signInWithRedirect. The useEffect hook will handle the result.
+    // We call signInWithRedirect. The useEffect hook above will handle the result
+    // when the user is redirected back to this page.
     await signInWithRedirect(auth, provider);
   };
 
