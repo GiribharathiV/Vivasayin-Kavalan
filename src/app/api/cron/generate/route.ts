@@ -1,7 +1,7 @@
 
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/firebase';
-import { collection, writeBatch } from 'firebase/firestore';
+import { collection, writeBatch, doc } from 'firebase/firestore';
 import { TAMIL_NADU_DISTRICTS } from '@/lib/tn-districts';
 
 export const dynamic = 'force-dynamic';
