@@ -84,7 +84,7 @@ export function CronActions() {
           <PlayCircle />
         )}
         2. Process Advisories
-      </Awaited<Button>
+      </Button>
 
       <Button
         onClick={() => handleRunCron('send')}
