@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
@@ -39,6 +39,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
   const phoneForm = useForm<z.infer<typeof phoneSchema>>({
     resolver: zodResolver(phoneSchema),
@@ -50,22 +51,26 @@ export default function LoginPage() {
     defaultValues: { otp: '' },
   });
 
-  const setupRecaptcha = () => {
-    if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        size: 'invisible',
-        callback: (response: any) => {
-          // reCAPTCHA solved, allow signInWithPhoneNumber.
-        },
-      });
+  useEffect(() => {
+    // Initialize reCAPTCHA verifier only once on the client side
+    // It will be rendered in the div with id 'recaptcha-container'
+    if (!recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': (response: any) => {
+                // reCAPTCHA solved, you can proceed with sign-in
+            }
+        });
     }
-  };
+  }, []);
 
   const onSendOtp = async (values: z.infer<typeof phoneSchema>) => {
     setLoading(true);
     try {
-      setupRecaptcha();
-      const appVerifier = window.recaptchaVerifier;
+      const appVerifier = recaptchaVerifierRef.current;
+      if (!appVerifier) {
+        throw new Error('reCAPTCHA verifier not initialized.');
+      }
       const result = await signInWithPhoneNumber(auth, values.phoneNumber, appVerifier);
       setConfirmationResult(result);
       setIsOtpSent(true);
