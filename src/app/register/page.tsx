@@ -9,7 +9,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { useState, useEffect } from 'react';
-import { Leaf, User, MapPin, Sprout, Loader2, Phone } from 'lucide-react';
+import { Leaf, User, MapPin, Sprout, Loader2, Phone, Languages } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -48,6 +48,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const [clientLoaded, setClientLoaded] = useState(false);
 
   const form = useForm<z.infer<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
@@ -59,12 +60,17 @@ export default function RegisterPage() {
       preferred_language: 'en',
     },
   });
-
+  
   useEffect(() => {
-    if (user?.displayName) {
-      form.setValue('name', user.displayName);
+    setClientLoaded(true);
+    if (!loading) {
+      if (!user) {
+        router.push('/login');
+      } else if (user.displayName) {
+        form.setValue('name', user.displayName);
+      }
     }
-  }, [user, form]);
+  }, [user, loading, router, form]);
 
   const onSubmit = async (values: z.infer<typeof registerSchema>) => {
     if (!user) {
@@ -90,10 +96,12 @@ export default function RegisterPage() {
     }
   };
 
-  if (loading) return <div className="flex items-center justify-center h-screen"><Loader2 className="h-12 w-12 animate-spin text-primary" /></div>;
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (!clientLoaded || loading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-background">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
