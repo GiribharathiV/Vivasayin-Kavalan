@@ -25,8 +25,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, loading, error] = useAuthState(auth);
   const [farmerData, setFarmerData] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [clientLoaded, setClientLoaded] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+
+  useEffect(() => {
+    setClientLoaded(true);
+  }, []);
 
   useEffect(() => {
     const checkUser = async () => {
@@ -72,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkUser();
   }, [user, loading, error, router, pathname]);
 
-  if (authLoading || loading) {
+  if (!clientLoaded || authLoading || loading) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
