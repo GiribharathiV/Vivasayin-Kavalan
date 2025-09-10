@@ -1,8 +1,8 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { adminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 
 export type LogStatus = 'sent' | 'failed' | 'queued' | 'delivered';
 
@@ -18,18 +18,17 @@ export interface SmsLog {
 }
 
 /**
- * Saves an SMS log document to Firestore.
+ * Saves an SMS log document to Firestore using the Admin SDK.
  * @param logData The SMS log data to save.
  */
 export async function saveSmsLog(logData: Omit<SmsLog, 'sent_at'>): Promise<void> {
   try {
-    const logWithTimestamp: SmsLog = {
+    const logWithTimestamp = {
         ...logData,
-        sent_at: serverTimestamp(),
+        sent_at: FieldValue.serverTimestamp(),
     };
-    await addDoc(collection(db, 'sms_logs'), logWithTimestamp);
+    await adminDb.collection('sms_logs').add(logWithTimestamp);
   } catch (error) {
     console.error('Error saving SMS log to Firestore:', error);
-    // Don't re-throw, as logging failure should not stop the main flow.
   }
 }

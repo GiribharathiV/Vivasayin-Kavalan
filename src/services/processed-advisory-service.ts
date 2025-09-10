@@ -1,8 +1,9 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { adminDb } from '@/lib/firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
+
 
 export interface ProcessedAdvisory {
   raw_advisory_id: string;
@@ -20,12 +21,16 @@ export interface ProcessedAdvisory {
 }
 
 /**
- * Saves a processed advisory document to Firestore.
+ * Saves a processed advisory document to Firestore using the Admin SDK.
  * @param advisory The processed advisory data to save.
  */
 export async function saveProcessedAdvisory(advisory: ProcessedAdvisory): Promise<void> {
   try {
-    const docRef = await addDoc(collection(db, 'processed_advisories'), advisory);
+    const advisoryForFirestore = {
+      ...advisory,
+      created_at: Timestamp.fromDate(advisory.created_at),
+    };
+    const docRef = await adminDb.collection('processed_advisories').add(advisoryForFirestore);
     console.log(`Processed advisory for ${advisory.district} saved with ID: ${docRef.id}`);
   } catch (error) {
     console.error('Error saving processed advisory to Firestore:', error);

@@ -1,6 +1,6 @@
 
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/firebase';
+import { adminDb } from '@/lib/firebase-admin';
 import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
 import { sendSmsFlow } from '@/ai/flows/send-sms-flow';
 import type { ProcessedAdvisory } from '@/services/processed-advisory-service';
@@ -15,9 +15,9 @@ export async function GET() {
   console.log('Cron job started: Sending SMS alerts for ready advisories.');
 
   try {
-    const advisoriesRef = collection(db, 'processed_advisories');
-    const q = query(advisoriesRef, where('status', '==', 'ready'));
-    const querySnapshot = await getDocs(q);
+    const advisoriesRef = adminDb.collection('processed_advisories');
+    const q = advisoriesRef.where('status', '==', 'ready');
+    const querySnapshot = await q.get();
 
     if (querySnapshot.empty) {
       return NextResponse.json({ message: 'No ready advisories to send.' });
@@ -27,12 +27,11 @@ export async function GET() {
       const advisory = { id: document.id, ...document.data() } as ProcessedAdvisory & { id: string };
       try {
         await sendSmsFlow(advisory);
-        const advisoryDocRef = doc(db, 'processed_advisories', document.id);
-        await updateDoc(advisoryDocRef, { status: 'sent' });
+        const advisoryDocRef = adminDb.collection('processed_advisories').doc(document.id);
+        await advisoryDocRef.update({ status: 'sent' });
         console.log(`Successfully sent and updated status for advisory ${document.id}`);
       } catch (error) {
         console.error(`Failed to process sending for advisory ${document.id}:`, error);
-        // Optionally, update status to 'failed' to handle retries later.
       }
     });
 

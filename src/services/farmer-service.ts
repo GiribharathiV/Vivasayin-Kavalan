@@ -1,8 +1,7 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { adminDb } from '@/lib/firebase-admin';
 
 export interface Farmer {
   uid: string;
@@ -15,15 +14,15 @@ export interface Farmer {
 }
 
 /**
- * Fetches all farmers from a specific district.
+ * Fetches all farmers from a specific district using the Admin SDK.
  * @param district The district to fetch farmers from.
  * @returns An array of farmer documents.
  */
 export async function getFarmersByDistrict(district: string): Promise<(Farmer & { id: string })[]> {
   try {
-    const farmersRef = collection(db, 'farmers');
-    const q = query(farmersRef, where('district', '==', district), where('alertsOptIn', '==', true));
-    const querySnapshot = await getDocs(q);
+    const farmersRef = adminDb.collection('farmers');
+    const q = farmersRef.where('district', '==', district).where('alertsOptIn', '==', true);
+    const querySnapshot = await q.get();
     
     if (querySnapshot.empty) {
       console.log(`No farmers found for district: ${district}`);
