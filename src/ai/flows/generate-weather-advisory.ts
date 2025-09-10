@@ -49,35 +49,45 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
     inputSchema: z.custom<District>(),
   },
   async (district) => {
-    console.log(`Generating advisory for ${district.name}...`);
+    console.log(`[${district.name}] Starting generateWeatherAdvisoryFlow.`);
+    try {
+      console.log(`[${district.name}] Fetching weather data...`);
+      const weatherData = await fetchWeatherData(district.lat, district.lon);
+      if (!weatherData) {
+        console.error(`[${district.name}] Could not fetch weather data. Aborting.`);
+        return;
+      }
+      console.log(`[${district.name}] Successfully fetched weather data.`);
 
-    const weatherData = await fetchWeatherData(district.lat, district.lon);
-    if (!weatherData) {
-      console.error(`Could not fetch weather data for ${district.name}.`);
-      return;
+      console.log(`[${district.name}] Calling advisoryPrompt...`);
+      const { output } = await advisoryPrompt({
+        districtName: district.name,
+        weatherJson: JSON.stringify(weatherData),
+      });
+
+      if (!output?.advisory) {
+        console.error(`[${district.name}] AI failed to generate advisory text. Aborting.`);
+        return;
+      }
+      console.log(`[${district.name}] Generated advisory text: "${output.advisory}"`);
+
+      const advisoryToSave = {
+        district: district.name,
+        state: 'Tamil Nadu',
+        source: 'OpenWeatherMap',
+        raw_text: output.advisory,
+        fetched_at: new Date(),
+        status: 'pending' as const,
+      };
+
+      console.log(`[${district.name}] Preparing to save advisory...`);
+      await saveAdvisory(advisoryToSave);
+      console.log(`[${district.name}] Successfully saved advisory.`);
+      
+    } catch (error) {
+        console.error(`[${district.name}] An unexpected error occurred in generateWeatherAdvisoryFlow:`, error);
+        // Re-throwing the error to ensure the calling cron job knows it failed.
+        throw error;
     }
-
-    const { output } = await advisoryPrompt({
-      districtName: district.name,
-      weatherJson: JSON.stringify(weatherData),
-    });
-
-    if (!output?.advisory) {
-      console.error(`AI failed to generate advisory for ${district.name}.`);
-      return;
-    }
-    
-    console.log(`Generated advisory for ${district.name}: ${output.advisory}`);
-
-    await saveAdvisory({
-      district: district.name,
-      state: 'Tamil Nadu',
-      source: 'OpenWeatherMap',
-      raw_text: output.advisory,
-      fetched_at: new Date(),
-      status: 'pending',
-    });
-    
-    console.log(`Successfully saved advisory for ${district.name}.`);
   }
 );
