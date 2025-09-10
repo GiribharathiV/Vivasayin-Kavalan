@@ -40,6 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      const isPublicRoute = pathname === '/login';
+
       if (user) {
         const farmerDocRef = doc(db, 'farmers', user.uid);
         const farmerDoc = await getDoc(farmerDocRef);
@@ -54,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
       } else {
-        if (pathname !== '/login') {
+        if (!isPublicRoute) {
           router.push('/login');
         }
       }
@@ -65,16 +67,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, loading, error, router, pathname]);
 
   if (authLoading || loading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  const publicRoutes = ['/login'];
-  if (!user && !publicRoutes.includes(pathname)) {
-     // Already handled by redirect logic, but as a fallback
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />

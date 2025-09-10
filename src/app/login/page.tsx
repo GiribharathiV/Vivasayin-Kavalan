@@ -1,114 +1,53 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/firebase';
-import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { Leaf, Phone, KeyRound, Loader2 } from 'lucide-react';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { Leaf, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 
-const phoneSchema = z.object({
-  phoneNumber: z.string().min(10, 'Please enter a valid 10-digit phone number.').max(13, 'Please enter a valid phone number with country code.'),
-});
-
-const otpSchema = z.object({
-  otp: z.string().length(6, 'OTP must be 6 digits.'),
-});
+// Define a simple SVG for the Google icon
+const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="24px" height="24px" {...props}>
+        <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z" />
+        <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z" />
+        <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z" />
+        <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571l6.19,5.238C42.022,35.244,44,30.036,44,24C44,22.659,43.862,21.35,43.611,20.083z" />
+    </svg>
+);
 
 
 export default function LoginPage() {
-  const [confirmationResult, setConfirmationResult] = useState<any>(null);
-  const [isOtpSent, setIsOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
-  const phoneForm = useForm<z.infer<typeof phoneSchema>>({
-    resolver: zodResolver(phoneSchema),
-    defaultValues: { phoneNumber: '+91' },
-  });
-
-  const otpForm = useForm<z.infer<typeof otpSchema>>({
-    resolver: zodResolver(otpSchema),
-    defaultValues: { otp: '' },
-  });
-
-  useEffect(() => {
-    // Initialize reCAPTCHA verifier only once on the client side
-    // It will be rendered in the div with id 'recaptcha-container'
-    if (!recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => {
-                // reCAPTCHA solved, you can proceed with sign-in
-            }
-        });
-    }
-  }, []);
-
-  const onSendOtp = async (values: z.infer<typeof phoneSchema>) => {
+  const onSignInWithGoogle = async () => {
     setLoading(true);
     try {
-      const appVerifier = recaptchaVerifierRef.current;
-      if (!appVerifier) {
-        throw new Error('reCAPTCHA verifier not initialized.');
-      }
-      const result = await signInWithPhoneNumber(auth, values.phoneNumber, appVerifier);
-      setConfirmationResult(result);
-      setIsOtpSent(true);
-      toast({ title: 'OTP Sent!', description: `An OTP has been sent to ${values.phoneNumber}.` });
-    } catch (error) {
-      console.error('Error sending OTP:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to send OTP. Please check the number or try again.',
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onVerifyOtp = async (values: z.infer<typeof otpSchema>) => {
-    setLoading(true);
-    try {
-      await confirmationResult.confirm(values.otp);
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
       toast({ title: 'Success!', description: 'You have been logged in successfully.' });
       router.push('/');
     } catch (error) {
-      console.error('Error verifying OTP:', error);
+      console.error('Error signing in with Google:', error);
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: 'Invalid OTP. Please try again.',
+        description: 'Failed to sign in with Google. Please try again.',
       });
     } finally {
       setLoading(false);
     }
   };
 
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
-       <div id="recaptcha-container"></div>
       <Card className="w-full max-w-md shadow-2xl">
         <CardHeader className="text-center">
           <div className="inline-flex items-center justify-center bg-primary text-primary-foreground p-3 rounded-full mb-4 mx-auto shadow-md">
@@ -118,61 +57,21 @@ export default function LoginPage() {
           <CardDescription>Welcome! Please sign in to continue.</CardDescription>
         </CardHeader>
         <CardContent>
-          {!isOtpSent ? (
-             <Form {...phoneForm}>
-             <form onSubmit={phoneForm.handleSubmit(onSendOtp)} className="space-y-6">
-                <FormField
-                  control={phoneForm.control}
-                  name="phoneNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2"><Phone/> Phone Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="E.g., +919876543210" {...field} />
-                      </FormControl>
-                      <FormDescription>We'll send you an OTP to verify your number.</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-               <Button type="submit" disabled={loading} className="w-full">
-                 {loading ? <Loader2 className="animate-spin" /> : 'Send OTP'}
-               </Button>
-             </form>
-           </Form>
-          ) : (
-            <Form {...otpForm}>
-            <form onSubmit={otpForm.handleSubmit(onVerifyOtp)} className="space-y-6">
-               <FormField
-                 control={otpForm.control}
-                 name="otp"
-                 render={({ field }) => (
-                   <FormItem>
-                     <FormLabel className="flex items-center gap-2"><KeyRound/> Enter OTP</FormLabel>
-                     <FormControl>
-                       <Input placeholder="Enter 6-digit OTP" {...field} />
-                     </FormControl>
-                     <FormMessage />
-                   </FormItem>
-                 )}
-               />
-              <Button type="submit" disabled={loading} className="w-full">
-                {loading ? <Loader2 className="animate-spin" /> : 'Verify OTP & Login'}
-              </Button>
-              <Button variant="link" onClick={() => setIsOtpSent(false)} className="w-full">
-                Change phone number
-              </Button>
-            </form>
-          </Form>
-          )}
+          <div className="flex flex-col items-center space-y-6">
+            <p className="text-sm text-muted-foreground">Sign in with your Google account.</p>
+            <Button onClick={onSignInWithGoogle} disabled={loading} className="w-full">
+              {loading ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <>
+                  <GoogleIcon className="mr-2" />
+                  Sign in with Google
+                </>
+              )}
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>
   );
-}
-
-declare global {
-  interface Window {
-    recaptchaVerifier: RecaptchaVerifier;
-  }
 }

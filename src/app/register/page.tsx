@@ -8,7 +8,7 @@ import * as z from 'zod';
 import { doc, setDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Leaf, User, MapPin, Sprout, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -56,6 +56,12 @@ export default function RegisterPage() {
     },
   });
 
+  useEffect(() => {
+    if (user?.displayName) {
+      form.setValue('name', user.displayName);
+    }
+  }, [user, form]);
+
   const onSubmit = async (values: z.infer<typeof registerSchema>) => {
     if (!user) {
         toast({variant: 'destructive', title: 'Error', description: 'You are not logged in.'});
@@ -65,7 +71,7 @@ export default function RegisterPage() {
     try {
         await setDoc(doc(db, 'farmers', user.uid), {
             ...values,
-            phone: user.phoneNumber,
+            email: user.email,
             uid: user.uid,
             alertsOptIn: true,
             createdAt: new Date(),
@@ -108,6 +114,7 @@ export default function RegisterPage() {
                     <FormControl>
                       <Input placeholder="Enter your full name" {...field} />
                     </FormControl>
+                    <FormDescription>Your name from Google is pre-filled.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
