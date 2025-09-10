@@ -84,7 +84,7 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
         status: 'pending' as const,
       };
 
-      console.log(`[${district.name}] Preparing to update advisory ${docId}...`);
+      console.log(`[${district.name}] Preparing to update advisory ${docId} with data:`, advisoryToUpdate);
       await updateAdvisory(docId, advisoryToUpdate);
       console.log(`[${district.name}] Successfully updated advisory ${docId}.`);
       
@@ -99,4 +99,3 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
     }
   }
 );
-

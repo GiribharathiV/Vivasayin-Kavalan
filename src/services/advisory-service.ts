@@ -9,7 +9,7 @@ export interface Advisory {
   state: string;
   source: string;
   raw_text: string;
-  fetched_at: Date;
+  fetched_at: Date | Timestamp;
   status: 'pending_generation' | 'pending' | 'processed';
 }
 
@@ -17,7 +17,7 @@ export interface Advisory {
  * Saves a raw advisory document to Firestore.
  * @param advisory The advisory data to save.
  */
-export async function saveAdvisory(advisory: Advisory): Promise<void> {
+export async function saveAdvisory(advisory: Omit<Advisory, 'fetched_at'> & { fetched_at: Date }): Promise<void> {
   try {
     const advisoryForFirestore = {
       ...advisory,
@@ -41,9 +41,10 @@ export async function updateAdvisory(docId: string, advisoryData: Partial<Adviso
   try {
     const advisoryDocRef = doc(db, 'raw_advisories', docId);
 
-    // Ensure fetched_at is a Firestore Timestamp
-    const dataToUpdate: any = { ...advisoryData };
-    if (advisoryData.fetched_at) {
+    const dataToUpdate: Record<string, any> = { ...advisoryData };
+    
+    // Ensure any Date object is converted to a Firestore Timestamp before updating.
+    if (advisoryData.fetched_at && advisoryData.fetched_at instanceof Date) {
         dataToUpdate.fetched_at = Timestamp.fromDate(advisoryData.fetched_at);
     }
 
