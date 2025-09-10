@@ -1,6 +1,6 @@
 'use client';
 import Image from "next/image";
-import { Leaf, LogOut, MapPin, Sprout, CloudSun, Bell } from "lucide-react";
+import { Leaf, LogOut, MapPin, Sprout, CloudSun, Bell, ShieldCheck } from "lucide-react";
 import { AgriAlertForm } from "@/components/agri-alert-form";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useAuth } from "@/context/auth-context";
@@ -8,6 +8,7 @@ import { auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import Link from 'next/link';
 
 export default function Home() {
   const heroImage = PlaceHolderImages.find((p) => p.id === "hero-image");
@@ -28,6 +29,12 @@ export default function Home() {
             </h1>
           </div>
           <div className="flex items-center gap-4">
+            <Button asChild variant="secondary">
+                <Link href="/admin">
+                    <ShieldCheck/>
+                    Admin Dashboard
+                </Link>
+            </Button>
             <span className="text-primary-foreground hidden md:block">Welcome, {farmerData.name}</span>
             <Button
               variant="ghost"

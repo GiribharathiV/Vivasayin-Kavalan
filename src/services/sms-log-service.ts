@@ -12,7 +12,7 @@ export interface SmsLog {
   to: string;
   body: string;
   language: string;
-  sent_at: any;
+  sent_at: any; // Firestore serverTimestamp
   status: LogStatus;
   gateway_response?: any;
 }
@@ -23,7 +23,7 @@ export interface SmsLog {
  */
 export async function saveSmsLog(logData: Omit<SmsLog, 'sent_at'>): Promise<void> {
   try {
-    const logWithTimestamp = {
+    const logWithTimestamp: SmsLog = {
         ...logData,
         sent_at: serverTimestamp(),
     };
