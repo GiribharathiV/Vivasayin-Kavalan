@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, addDoc, Timestamp } from 'firebase/firestore';
 
 export interface Advisory {
   district: string;
@@ -19,7 +19,11 @@ export interface Advisory {
  */
 export async function saveAdvisory(advisory: Advisory): Promise<void> {
   try {
-    const docRef = await addDoc(collection(db, 'raw_advisories'), advisory);
+    const advisoryForFirestore = {
+      ...advisory,
+      fetched_at: Timestamp.fromDate(advisory.fetched_at),
+    };
+    const docRef = await addDoc(collection(db, 'raw_advisories'), advisoryForFirestore);
     console.log(`Advisory for ${advisory.district} saved with ID: ${docRef.id}`);
   } catch (error) {
     console.error('Error saving advisory to Firestore:', error);
