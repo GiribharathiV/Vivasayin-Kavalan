@@ -34,15 +34,15 @@ export function CronActions() {
 
     try {
       const response = await fetch(endpoint);
-      const data = await response.json();
       
       if (!response.ok) {
         // This handles actual HTTP errors (like 500, 404, etc.)
         // It uses the error message from the API if available, otherwise a default.
-        throw new Error(data.error || `Request failed with status ${response.status}`);
+        throw new Error(`Request failed with status ${response.status}: ${response.statusText}`);
       }
       
       // The response is OK, handle the success case
+      const data = await response.json();
       toast({
         title: 'Success!',
         description: data.message || defaultSuccessMessage,
