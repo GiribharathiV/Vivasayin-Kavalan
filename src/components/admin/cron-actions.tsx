@@ -34,21 +34,29 @@ export function CronActions() {
 
     try {
       const response = await fetch(endpoint);
-      const data = await response.json();
-
+      
+      // The response is not OK, meaning we have an HTTP error (4xx or 5xx)
       if (!response.ok) {
-        // This handles actual HTTP errors (like 500, 404, etc.)
-        throw new Error(data.error || `Request failed with status ${response.status}`);
+        let errorMsg = `Request failed with status ${response.status}`;
+        try {
+          // Try to parse a specific error message from the API's JSON response
+          const errorData = await response.json();
+          errorMsg = errorData.error || errorMsg;
+        } catch (e) {
+          // If the response isn't JSON, use the status text.
+                  errorMsg = response.statusText || errorMsg;
+        }
+        throw new Error(errorMsg);
       }
-
-      // This handles successful responses from the API
+      
+      // The response is OK, handle the success case
+      const data = await response.json();
       toast({
         title: 'Success!',
         description: data.message || defaultSuccessMessage,
       });
 
     } catch (error: any) {
-      // This catches both network errors and the thrown error from above
       console.error(`Failed to run '${job}' cron job:`, error);
       toast({
         variant: 'destructive',
