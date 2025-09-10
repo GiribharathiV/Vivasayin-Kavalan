@@ -1,7 +1,6 @@
 
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
-import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
 import { sendSmsFlow } from '@/ai/flows/send-sms-flow';
 import type { ProcessedAdvisory } from '@/services/processed-advisory-service';
 
