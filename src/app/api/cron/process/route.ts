@@ -22,19 +22,25 @@ export async function GET() {
     const generationSnapshot = await getDocs(generationQuery);
     
     if (!generationSnapshot.empty) {
+        console.log(`Found ${generationSnapshot.size} advisories pending generation.`);
         const generationPromises = generationSnapshot.docs.map(async (document) => {
             const districtName = document.data().district;
             const district = TAMIL_NADU_DISTRICTS.find(d => d.name === districtName);
             if (district) {
-                try {
-                    await generateWeatherAdvisory(district, document.id);
-                    // The flow now handles updating the status to 'pending'
-                } catch(error) {
-                    console.error(`Failed to generate advisory for ${district.name} (doc: ${document.id}):`, error);
-                }
+                return generateWeatherAdvisory(district, document.id);
             }
         });
-        await Promise.all(generationPromises);
+
+        // Use Promise.allSettled to ensure all promises complete, even if some fail.
+        // This prevents a single failure from crashing the entire cron job.
+        const results = await Promise.allSettled(generationPromises);
+        results.forEach((result, index) => {
+            if (result.status === 'rejected') {
+                const docId = generationSnapshot.docs[index].id;
+                const districtName = generationSnapshot.docs[index].data().district;
+                console.error(`Failed to generate advisory for ${districtName} (doc: ${docId}):`, result.reason);
+            }
+        });
     }
 
 
@@ -43,26 +49,35 @@ export async function GET() {
     const processingSnapshot = await getDocs(processingQuery);
 
     if (processingSnapshot.empty) {
-      return NextResponse.json({ message: 'No pending advisories to process.' });
+      console.log('No pending advisories to process.');
+      // If we didn't generate any new ones and there are none to process, we can send a response.
+      if (generationSnapshot.empty) {
+          return NextResponse.json({ message: 'No pending advisories to generate or process.' });
+      }
     }
 
-    const processingPromises = processingSnapshot.docs.map(async (document) => {
-      const advisory = { id: document.id, ...document.data() } as Advisory & { id: string };
-      try {
-        await processAdvisory(advisory);
-        // Update the status of the raw advisory to 'processed'
-        const advisoryDocRef = doc(db, 'raw_advisories', document.id);
-        await updateDoc(advisoryDocRef, { status: 'processed' });
-        console.log(`Successfully processed and updated status for advisory ${document.id}`);
-      } catch (error) {
-        console.error(`Failed to process advisory ${document.id}:`, error);
-      }
-    });
+    if (!processingSnapshot.empty) {
+        console.log(`Found ${processingSnapshot.size} advisories to process.`);
+        const processingPromises = processingSnapshot.docs.map(async (document) => {
+          const advisory = { id: document.id, ...document.data() } as Advisory & { id: string };
+          try {
+            await processAdvisory(advisory);
+            // Update the status of the raw advisory to 'processed'
+            const advisoryDocRef = doc(db, 'raw_advisories', document.id);
+            await updateDoc(advisoryDocRef, { status: 'processed' });
+            console.log(`Successfully processed and updated status for advisory ${document.id}`);
+          } catch (error) {
+            console.error(`Failed to process advisory ${document.id}:`, error);
+          }
+        });
+        await Promise.all(processingPromises);
+    }
 
-    await Promise.all(processingPromises);
+    const generatedCount = generationSnapshot.size;
+    const processedCount = processingSnapshot.size;
 
     return NextResponse.json({
-      message: `Successfully processed ${processingSnapshot.size} advisories.`,
+      message: `Cron job finished. Generated: ${generatedCount}, Processed: ${processedCount}.`,
     });
 
   } catch (error) {
