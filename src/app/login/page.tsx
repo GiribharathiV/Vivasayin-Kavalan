@@ -1,10 +1,10 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/firebase';
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import { Leaf, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -27,23 +27,37 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
 
+  useEffect(() => {
+    const handleRedirectResult = async () => {
+      setLoading(true);
+      try {
+        const result = await getRedirectResult(auth);
+        if (result) {
+          toast({ title: 'Success!', description: 'You have been logged in successfully.' });
+          router.push('/');
+        } else {
+           setLoading(false);
+        }
+      } catch (error) {
+        console.error('Error handling redirect result:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Failed to sign in with Google. Please try again.',
+        });
+        setLoading(false);
+      }
+    };
+
+    handleRedirectResult();
+  }, [router, toast]);
+
+
   const onSignInWithGoogle = async () => {
     setLoading(true);
-    try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-      toast({ title: 'Success!', description: 'You have been logged in successfully.' });
-      router.push('/');
-    } catch (error) {
-      console.error('Error signing in with Google:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to sign in with Google. Please try again.',
-      });
-    } finally {
-      setLoading(false);
-    }
+    const provider = new GoogleAuthProvider();
+    // We call signInWithRedirect. The useEffect hook will handle the result.
+    await signInWithRedirect(auth, provider);
   };
 
   return (
