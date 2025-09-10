@@ -10,7 +10,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 
 interface AuthContextType {
-  user: User | null;
+  user: User | null | undefined;
   loading: boolean;
   farmerData: any | null;
 }
@@ -32,30 +32,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const checkUser = async () => {
       setAuthLoading(true);
       if (loading) {
-        return;
+        return; // Wait until firebase auth state is loaded
       }
       if (error) {
         console.error('Auth error:', error);
         setAuthLoading(false);
+        // Potentially redirect to an error page or show a message
         return;
       }
 
-      const isPublicRoute = pathname === '/login';
+      const isPublicRoute = pathname === '/login' || pathname === '/register';
+      const isAuthRoute = pathname === '/login' || pathname === '/register';
+
 
       if (user) {
         const farmerDocRef = doc(db, 'farmers', user.uid);
         const farmerDoc = await getDoc(farmerDocRef);
+
         if (farmerDoc.exists()) {
           setFarmerData(farmerDoc.data());
-          if (pathname === '/login' || pathname === '/register') {
+          if (isAuthRoute) {
             router.push('/');
           }
         } else {
+          // If user is logged in but has no farmer profile, redirect to registration
           if (pathname !== '/register') {
             router.push('/register');
           }
         }
       } else {
+        // If user is not logged in, redirect to login unless it's a public route
         if (!isPublicRoute) {
           router.push('/login');
         }
@@ -68,9 +74,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   if (authLoading || loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex items-center justify-center h-screen bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
       </div>
+    );
+  }
+
+  // Render children only when auth state is resolved and not on a protected route without a user
+  const isProtectedRoute = !['/login', '/register'].includes(pathname);
+  if (!user && isProtectedRoute) {
+    // This will be handled by the redirect logic in useEffect, but this prevents flashing of content.
+    return (
+        <div className="flex items-center justify-center h-screen bg-background">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </div>
     );
   }
 
