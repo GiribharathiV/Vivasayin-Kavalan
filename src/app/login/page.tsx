@@ -2,7 +2,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/firebase';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { Leaf, Loader2 } from 'lucide-react';
@@ -41,7 +40,14 @@ export default function LoginPage() {
                 title: 'Popup Blocked',
                 description: 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.',
             });
-        } else {
+        } else if (error.code === 'auth/popup-closed-by-user') {
+            toast({
+                variant: 'destructive',
+                title: 'Sign-in Cancelled',
+                description: 'You closed the sign-in window. Please try again.',
+            });
+        }
+        else {
              toast({
                 variant: 'destructive',
                 title: 'Authentication Error',
