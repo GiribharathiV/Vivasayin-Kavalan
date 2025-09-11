@@ -1,10 +1,10 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/firebase';
-import { GoogleAuthProvider, signInWithRedirect, getRedirectResult, signInWithPopup } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { Leaf, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -24,24 +24,17 @@ const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
   const { toast } = useToast();
 
-  useEffect(() => {
-    // This effect runs once on mount to handle the result of a redirect.
-    const handleRedirectResult = async () => {
-      setLoading(true); // Show loader while we process
-      try {
-        const result = await getRedirectResult(auth);
-        // If result is not null, the AuthProvider will detect the new auth state
-        // and handle routing to the dashboard or registration page.
-        if (result) {
-          toast({ title: 'Success!', description: 'You have been logged in.' });
-          // No need to router.push here, AuthProvider handles it.
-        }
-      } catch (error: any) {
-        console.error('Error handling redirect result:', error);
-        // Handle specific errors, like popup blocked
+  const onSignInWithGoogle = async () => {
+    setLoading(true);
+    const provider = new GoogleAuthProvider();
+    try {
+        // The AuthProvider will handle the redirect to the correct page after this
+        await signInWithPopup(auth, provider);
+        toast({ title: 'Success!', description: 'You have been logged in.' });
+    } catch (error: any) {
+        console.error('Sign in with popup error:', error);
         if (error.code === 'auth/popup-blocked') {
             toast({
                 variant: 'destructive',
@@ -49,36 +42,14 @@ export default function LoginPage() {
                 description: 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.',
             });
         } else {
-            toast({
+             toast({
                 variant: 'destructive',
                 title: 'Authentication Error',
                 description: error.message || 'Failed to sign in. Please try again.',
-            });
+             });
         }
-      } finally {
-        setLoading(false); // Hide loader once processed
-      }
-    };
-
-    handleRedirectResult();
-  }, [toast]);
-
-
-  const onSignInWithGoogle = async () => {
-    setLoading(true);
-    const provider = new GoogleAuthProvider();
-    // Use signInWithRedirect for a more reliable cross-browser experience.
-    // The useEffect hook above will handle the result when the user returns.
-    try {
-        await signInWithRedirect(auth, provider);
-    } catch (error: any) {
-         console.error('Sign in with redirect error:', error);
-         toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Could not initiate Google Sign-In. Please check your connection and try again.',
-         });
-         setLoading(false);
+    } finally {
+        setLoading(false);
     }
   };
 
