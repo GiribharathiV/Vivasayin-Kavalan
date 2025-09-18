@@ -20,21 +20,20 @@ export async function GET() {
     if (!generationSnapshot.empty) {
         console.log(`Found ${generationSnapshot.size} advisories pending generation.`);
         const generationPromises = generationSnapshot.docs.map(async (document) => {
-            const districtName = document.data().district;
-            const district = TAMIL_NADU_DISTRICTS.find(d => d.name === districtName);
-            if (district) {
-                return generateWeatherAdvisory(district, document.id);
+            try {
+                const districtName = document.data().district;
+                const district = TAMIL_NADU_DISTRICTS.find(d => d.name === districtName);
+                if (district) {
+                    await generateWeatherAdvisory(district, document.id);
+                    console.log(`Successfully triggered generation for ${districtName} (doc: ${document.id})`);
+                } else {
+                    console.warn(`District ${districtName} not found for doc ${document.id}. Skipping.`);
+                }
+            } catch (error) {
+                console.error(`Error triggering generation for doc ${document.id}:`, error);
             }
         });
-
-        const results = await Promise.allSettled(generationPromises.filter(p => p !== undefined));
-        results.forEach((result, index) => {
-            if (result.status === 'rejected') {
-                const docId = generationSnapshot.docs[index].id;
-                const districtName = generationSnapshot.docs[index].data().district;
-                console.error(`Failed to generate advisory for ${districtName} (doc: ${docId}):`, result.reason);
-            }
-        });
+        await Promise.all(generationPromises);
     }
 
     // Step 2: Process advisories that have generated text
@@ -52,6 +51,13 @@ export async function GET() {
             console.log(`Successfully processed and updated status for advisory ${document.id}`);
           } catch (error) {
             console.error(`Failed to process advisory ${document.id}:`, error);
+            // Optionally update the status to 'failed' to prevent retries
+            try {
+                const advisoryDocRef = adminDb.collection('raw_advisories').doc(document.id);
+                await advisoryDocRef.update({ status: 'processed', raw_text: 'ERROR: Processing failed' });
+            } catch (updateError) {
+                console.error(`Failed to update status to failed for doc ${document.id}:`, updateError);
+            }
           }
         });
         await Promise.all(processingPromises);
@@ -61,13 +67,13 @@ export async function GET() {
     const processedCount = processingSnapshot.size;
 
     return NextResponse.json({
-      message: `Cron job finished. Generated: ${generatedCount}, Processed: ${processedCount}.`,
+      message: `Cron job finished. Attempted to generate ${generatedCount} and process ${processedCount} advisories.`,
     });
 
   } catch (error) {
     console.error('An unexpected error occurred in the process-advisories cron job:', error);
     return NextResponse.json(
-      { error: 'Failed to start advisory processing.' },
+      { error: 'Failed to complete advisory processing due to a server error.', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     );
   }

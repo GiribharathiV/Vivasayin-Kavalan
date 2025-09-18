@@ -28,22 +28,29 @@ export async function GET() {
         await sendSmsFlow(advisory);
         const advisoryDocRef = adminDb.collection('processed_advisories').doc(document.id);
         await advisoryDocRef.update({ status: 'sent' });
-        console.log(`Successfully sent and updated status for advisory ${document.id}`);
+        console.log(`Successfully triggered SMS flow and updated status for advisory ${document.id}`);
       } catch (error) {
         console.error(`Failed to process sending for advisory ${document.id}:`, error);
+         // Optionally update status to 'failed' to prevent retries
+        try {
+            const advisoryDocRef = adminDb.collection('processed_advisories').doc(document.id);
+            await advisoryDocRef.update({ status: 'failed' });
+        } catch (updateError) {
+            console.error(`Failed to update status to failed for doc ${document.id}:`, updateError);
+        }
       }
     });
 
     await Promise.all(sendingPromises);
 
     return NextResponse.json({
-      message: `Successfully started sending SMS for ${querySnapshot.size} advisories.`,
+      message: `Successfully attempted to send SMS for ${querySnapshot.size} advisories.`,
     });
 
   } catch (error) {
     console.error('An unexpected error occurred in the send-sms cron job:', error);
     return NextResponse.json(
-      { error: 'Failed to start SMS sending process.' },
+      { error: 'Failed to start SMS sending process.', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     );
   }
