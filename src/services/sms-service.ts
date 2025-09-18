@@ -3,16 +3,6 @@
 
 import Twilio from 'twilio';
 
-const accountSid = process.env.TWILIO_ACCOUNT_SID;
-const authToken = process.env.TWILIO_AUTH_TOKEN;
-const fromPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
-
-if (!accountSid || !authToken || !fromPhoneNumber) {
-  console.warn("Twilio credentials are not fully set in environment variables. SMS sending will be disabled.");
-}
-
-const client = (accountSid && authToken) ? Twilio(accountSid, authToken) : null;
-
 interface SmsResult {
     success: boolean;
     sid?: string;
@@ -26,11 +16,18 @@ interface SmsResult {
  * @returns A result object indicating success or failure.
  */
 export async function sendSms(to: string, body: string): Promise<SmsResult> {
-  if (!client) {
-      const errorMsg = "Twilio client is not initialized. Cannot send SMS.";
-      console.error(errorMsg);
-      return { success: false, error: errorMsg };
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  const fromPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
+
+  if (!accountSid || !authToken || !fromPhoneNumber) {
+    const errorMsg = "Twilio credentials are not fully set in environment variables. SMS sending is disabled.";
+    console.warn(errorMsg);
+    return { success: false, error: errorMsg };
   }
+  
+  // Initialize client here to prevent server crash on startup if env vars are missing
+  const client = Twilio(accountSid, authToken);
 
   try {
     const message = await client.messages.create({
