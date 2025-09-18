@@ -10,71 +10,91 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
 export async function GET() {
-  console.log('Cron job started: Processing pending advisories.');
+  console.log('[CRON /process] Job started: Processing pending advisories.');
+  let generatedCount = 0;
+  let processedCount = 0;
 
+  // --- Step 1: Generate weather data for new advisories ---
   try {
-    // Step 1: Generate weather data for advisories needing it
+    console.log('[CRON /process] Starting Generation step.');
     const generationQuery = adminDb.collection('raw_advisories').where('status', '==', 'pending_generation');
     const generationSnapshot = await generationQuery.get();
     
     if (!generationSnapshot.empty) {
-        console.log(`Found ${generationSnapshot.size} advisories pending generation.`);
+        console.log(`[CRON /process] Found ${generationSnapshot.size} advisories pending generation.`);
+        generatedCount = generationSnapshot.size;
         const generationPromises = generationSnapshot.docs.map(async (document) => {
             try {
                 const districtName = document.data().district;
                 const district = TAMIL_NADU_DISTRICTS.find(d => d.name === districtName);
                 if (district) {
                     await generateWeatherAdvisory(district, document.id);
-                    console.log(`Successfully triggered generation for ${districtName} (doc: ${document.id})`);
+                    console.log(`[CRON /process] Successfully triggered generation for ${districtName} (doc: ${document.id})`);
                 } else {
-                    console.warn(`District ${districtName} not found for doc ${document.id}. Skipping.`);
+                    console.warn(`[CRON /process] District ${districtName} not found for doc ${document.id}. Skipping.`);
+                    await adminDb.collection('raw_advisories').doc(document.id).update({ status: 'processed', raw_text: 'ERROR: District not found.' });
                 }
             } catch (error) {
-                console.error(`Error triggering generation for doc ${document.id}:`, error);
+                console.error(`[CRON /process] Error triggering generation for doc ${document.id}:`, error);
+                // Attempt to mark as failed to prevent retries
+                try {
+                    await adminDb.collection('raw_advisories').doc(document.id).update({ status: 'processed', raw_text: 'ERROR: Generation flow failed.' });
+                } catch (updateError) {
+                    console.error(`[CRON /process] FAILED to update status for doc ${document.id} after generation error:`, updateError);
+                }
             }
         });
         await Promise.all(generationPromises);
+        console.log('[CRON /process] Finished generation step.');
+    } else {
+        console.log('[CRON /process] No advisories were pending generation.');
     }
+  } catch(error) {
+      console.error('[CRON /process] CRITICAL ERROR during the generation step:', error);
+      // We will continue to the processing step even if generation fails
+  }
 
-    // Step 2: Process advisories that have generated text
+
+  // --- Step 2: Process advisories that have raw text ---
+  try {
+    console.log('[CRON /process] Starting Processing step.');
     const processingQuery = adminDb.collection('raw_advisories').where('status', '==', 'pending');
     const processingSnapshot = await processingQuery.get();
 
     if (!processingSnapshot.empty) {
-        console.log(`Found ${processingSnapshot.size} advisories to process.`);
+        console.log(`[CRON /process] Found ${processingSnapshot.size} advisories to process.`);
+        processedCount = processingSnapshot.size;
         const processingPromises = processingSnapshot.docs.map(async (document) => {
           const advisory = { id: document.id, ...document.data() } as Advisory & { id: string };
           try {
             await processAdvisory(advisory);
             const advisoryDocRef = adminDb.collection('raw_advisories').doc(document.id);
             await advisoryDocRef.update({ status: 'processed' });
-            console.log(`Successfully processed and updated status for advisory ${document.id}`);
+            console.log(`[CRON /process] Successfully processed and updated status for advisory ${document.id}`);
           } catch (error) {
-            console.error(`Failed to process advisory ${document.id}:`, error);
+            console.error(`[CRON /process] Failed to process advisory ${document.id}:`, error);
             // Optionally update the status to 'failed' to prevent retries
             try {
                 const advisoryDocRef = adminDb.collection('raw_advisories').doc(document.id);
                 await advisoryDocRef.update({ status: 'processed', raw_text: 'ERROR: Processing failed' });
             } catch (updateError) {
-                console.error(`Failed to update status to failed for doc ${document.id}:`, updateError);
+                console.error(`[CRON /process] Failed to update status to failed for doc ${document.id}:`, updateError);
             }
           }
         });
         await Promise.all(processingPromises);
+        console.log('[CRON /process] Finished processing step.');
+    } else {
+        console.log('[CRON /process] No advisories were pending processing.');
     }
-
-    const generatedCount = generationSnapshot.size;
-    const processedCount = processingSnapshot.size;
-
-    return NextResponse.json({
-      message: `Cron job finished. Attempted to generate ${generatedCount} and process ${processedCount} advisories.`,
-    });
-
-  } catch (error) {
-    console.error('An unexpected error occurred in the process-advisories cron job:', error);
-    return NextResponse.json(
-      { error: 'Failed to complete advisory processing due to a server error.', details: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
-    );
+  } catch(error) {
+      console.error('[CRON /process] CRITICAL ERROR during the processing step:', error);
   }
+
+
+  // --- Step 3: Return summary response ---
+  return NextResponse.json({
+    message: `Cron job finished. Attempted to generate ${generatedCount} and process ${processedCount} advisories.`,
+  });
+
 }
