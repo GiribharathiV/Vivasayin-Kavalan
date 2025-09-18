@@ -58,9 +58,11 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
     try {
       console.log(`[${district.name}] Fetching weather data...`);
       const weatherData = await fetchWeatherData(district.lat, district.lon);
+      
       if (!weatherData) {
-        console.error(`[${district.name}] Could not fetch weather data. Aborting.`);
-        await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: No weather data' });
+        console.error(`[${district.name}] Could not fetch weather data. Aborting generation for this advisory.`);
+        // Mark as processed with an error to prevent retries
+        await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: Weather data could not be fetched. Check API key.' });
         return;
       }
       console.log(`[${district.name}] Successfully fetched weather data.`);
@@ -73,7 +75,7 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
 
       if (!output?.advisory) {
         console.error(`[${district.name}] AI failed to generate advisory text. Aborting.`);
-        await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: AI failed to generate' });
+        await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: AI failed to generate advisory text.' });
         return;
       }
       console.log(`[${district.name}] Generated advisory text: "${output.advisory}"`);
@@ -84,7 +86,7 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
         status: 'pending' as const,
       };
 
-      console.log(`[${district.name}] Preparing to update advisory ${docId} with data:`, advisoryToUpdate);
+      console.log(`[${district.name}] Preparing to update advisory ${docId}.`);
       await updateAdvisory(docId, advisoryToUpdate);
       console.log(`[${district.name}] Successfully updated advisory ${docId}.`);
       
@@ -92,7 +94,7 @@ const generateWeatherAdvisoryFlow = ai.defineFlow(
         console.error(`[${district.name}] An unexpected error occurred in generateWeatherAdvisoryFlow for doc ${docId}:`, error);
         // Attempt to mark as processed so it doesn't get retried indefinitely
         try {
-            await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: Flow failed' });
+            await updateAdvisory(docId, { status: 'processed', raw_text: 'ERROR: Flow encountered an unexpected failure.' });
         } catch (updateError) {
             console.error(`[${district.name}] FAILED TO UPDATE ADVISORY STATUS TO PROCESSED AFTER ERROR:`, updateError);
         }
